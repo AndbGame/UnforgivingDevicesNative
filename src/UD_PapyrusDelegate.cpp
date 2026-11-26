@@ -868,14 +868,24 @@ Object UD::PapyrusDelegate::GetDeviceScript(RE::Actor* a_actor, RE::TESObjectARM
 
 RE::BSScript::Variable UD::PapyrusDelegate::GetDeviceVariable(Object a_device)
 {
+    RE::BSScript::Variable loc_res;
+    if (!a_device) {
+        ERROR("GetDeviceVariable - Device script is NONE")
+        return loc_res;
+    }
     auto loc_info = a_device->GetTypeInfo();
+    if (!loc_info) {
+        ERROR("GetDeviceVariable - Device script has invalid type")
+        return loc_res;
+    }
     auto loc_type = loc_info->GetRawType();
     while(loc_info && !boost::iequals(loc_info->GetName(), "ObjectReference"))
     {
-        loc_info = loc_info->GetParent();
+        auto loc_parent = loc_info->GetParent();
+        if (!loc_parent) break;
+        loc_info = loc_parent;
         loc_type = loc_info->GetRawType();
     }
-    RE::BSScript::Variable loc_res;
     loc_res.SetObject(a_device,loc_type);
     return loc_res;
 }
