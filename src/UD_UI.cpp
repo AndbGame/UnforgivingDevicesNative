@@ -12,25 +12,38 @@ namespace UD
     {
         if (!_Ready)
         {
-            auto loc_apiptr = PRISMA_UI_API::RequestPluginAPI();
-            PrismaUI = reinterpret_cast<PRISMA_UI_API::IVPrismaUI2*>(loc_apiptr);
-            if (PrismaUI) DEBUG("PrismaUI found")
-            else DEBUG("No PrismaUI found")
-
-            auto loc_magelight = new MAGELIGHT_API::MagelightMod();
-            if (loc_magelight->acquire("UnforgivingDevices","UnforgivingDevices",1,8,0))
+            // Runs on every kPostLoadGame/kNewGame. Acquire only what is still missing:
+            // a working registration must never be re-registered (the host refuses duplicates)
+            // nor dropped because a re-acquire failed.
+            if (!PrismaUI)
             {
-                DEBUG("Magelight found")
-                Magelight = loc_magelight;
+                auto loc_apiptr = PRISMA_UI_API::RequestPluginAPI();
+                PrismaUI = reinterpret_cast<PRISMA_UI_API::IVPrismaUI2*>(loc_apiptr);
+                if (PrismaUI) DEBUG("PrismaUI found")
+                else DEBUG("No PrismaUI found")
             }
-            else
+
+            if (!Magelight)
             {
-                DEBUG("No Magelight found")
-                delete loc_magelight;
-                Magelight = nullptr;
+                auto loc_magelight = new MAGELIGHT_API::MagelightMod();
+                if (loc_magelight->acquire("UnforgivingDevices","UnforgivingDevices",1,8,0))
+                {
+                    DEBUG("Magelight found")
+                    Magelight = loc_magelight;
+                }
+                else
+                {
+                    DEBUG("No Magelight found")
+                    delete loc_magelight;
+                    Magelight = nullptr;
+                }
             }
 
             DEBUG("Prefered UI mod = {}",Config::GetSingleton()->GetVariable<string>("Ui.sPreferedMod","PrismaUI"))
+
+            // Stay not-ready while neither backend is up (e.g. their APIs were not ready yet),
+            // so the next game load retries; once one is acquired, never touch it again.
+            if (PrismaUI || Magelight) _Ready = true;
         }
     }
 
